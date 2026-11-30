@@ -19,6 +19,10 @@ rss = "2.0"
 # The early-stopping feed parser walks items with quick-xml (see feed.rs),
 # the same reader `rss` uses internally.
 quick-xml = "0.40"
+# Show notes: parsed as a browser would (unclosed and misnested tags are
+# common), then written as Pango markup by show_notes::to_pango.
+html5ever = "0.26"
+markup5ever_rcdom = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

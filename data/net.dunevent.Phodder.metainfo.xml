@@ -43,6 +43,14 @@
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
   <releases>
+    <release version="0.2.5" date="2026-11-30">
+      <description>
+        <ul>
+          <li>Show notes with unclosed or misnested HTML are shown in full instead of being cut off partway.</li>
+          <li>List items in show notes stay on the same line as their bullet, and nested lists are indented.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.4" date="2026-11-28">
       <description>
         <ul>

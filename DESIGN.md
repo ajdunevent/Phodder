@@ -216,8 +216,14 @@ choices worth remembering:
   preference groups; each download filter rule is an expander titled by
   its pattern ("Block · Title" below) with its fields inside, then Add
   Rule; Skip Chapters is a list with an entry row last.
-- Show notes: `html2pango` into a `GtkLabel` (no WebKitGTK). Long text
-  isn't selectable, so touch drags scroll. Timestamps are links that seek.
+- Show notes: `show_notes::to_pango` into a `GtkLabel` (no WebKitGTK).
+  The HTML is parsed with html5ever, as a browser would, then written as
+  Pango markup: blank lines between paragraphs and headings, bullets or
+  numbers with nested lists indented, a `<p>` inside an item kept on its
+  bullet's line. html2pango, used before, dropped everything after an
+  unclosed `<ul>` (Linux Lads episode 170 lost its last sections). Markup
+  Pango rejects is shown as plain text. Long text isn't selectable, so
+  touch drags scroll. Timestamps are links that seek.
 - Keyboard: Space play/pause (unless a button, switch, checkbox or row
   has focus, which Space presses), Ctrl+←/→ skip, Ctrl+Shift+←/→
   chapters, Alt+↑/↓ moves a focused Queue episode within its group,

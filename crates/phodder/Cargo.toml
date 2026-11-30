@@ -49,9 +49,6 @@ libadwaita = { version = "0.9", features = ["v1_1", "v1_2", "v1_3", "v1_4", "v1_
 # No standalone gio/glib: use gtk4::gio and gtk4::glib. A separate
 # `gio = "*"` resolved to a second gio version.
 
-# Show notes go to Pango markup for a GtkLabel instead of a WebKitGTK view.
-html2pango = "0.6"
-
 # Backend-to-GTK bridge, received with glib::spawn_future_local;
 # glib::MainContext::channel is deprecated.
 async-channel = "2"

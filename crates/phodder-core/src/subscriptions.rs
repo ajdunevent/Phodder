@@ -121,8 +121,8 @@ pub fn record_refresh(
 }
 
 /// Crude tag stripping for `show_notes_text`, which only feeds filter
-/// matching; display renders the HTML with html2pango.
-fn strip_html_tags(html: &str) -> String {
+/// matching, and for notes Pango won't render.
+pub fn strip_html_tags(html: &str) -> String {
     let mut result = String::with_capacity(html.len());
     let mut in_tag = false;
     for c in html.chars() {

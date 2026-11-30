@@ -578,13 +578,7 @@ fn show_notes(html: Option<&str>, seekable_episode: Option<i64>) -> gtk4::Box {
     match html {
         Some(html) if !html.trim().is_empty() => {
             let html = if seekable_episode.is_some() { phodder_core::show_notes::linkify_timestamps(html) } else { html.to_string() };
-            match html2pango::markup_html(&html) {
-                Ok(markup) => label.set_markup(&markup),
-                Err(e) => {
-                    tracing::warn!("failed to convert show notes HTML to Pango markup: {e}");
-                    label.set_label(&html);
-                }
-            }
+            set_html(&label, &html);
         }
         _ => {
             label.set_label(&gettext("No show notes."));

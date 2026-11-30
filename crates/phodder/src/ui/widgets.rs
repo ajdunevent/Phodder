@@ -614,3 +614,29 @@ pub(super) fn connect_speed_settled(scale: &gtk4::Scale, f: impl Fn(f64) + 'stat
         *pending.borrow_mut() = Some(source);
     });
 }
+
+/// Shows feed HTML (show notes, a podcast's description) in a label. Markup
+/// Pango won't accept is shown as plain text instead of nothing.
+pub(super) fn set_html(label: &gtk4::Label, html: &str) {
+    let markup = phodder_core::show_notes::to_pango(html);
+    // GtkLabel takes <a> out before Pango sees the markup; Pango alone
+    // rejects it, so links are checked as spans.
+    let mut checkable = String::with_capacity(markup.len());
+    let mut rest = markup.as_str();
+    while let Some(start) = rest.find("<a href=\"") {
+        checkable.push_str(&rest[..start]);
+        let after = &rest[start..];
+        let end = after.find("\">").map_or(after.len(), |i| i + 2);
+        checkable.push_str("<span>");
+        rest = &after[end..];
+    }
+    checkable.push_str(rest);
+    let checkable = checkable.replace("</a>", "</span>");
+    match gtk4::pango::parse_markup(&checkable, '\0') {
+        Ok(_) => label.set_markup(&markup),
+        Err(e) => {
+            tracing::warn!("show notes markup was rejected, showing plain text: {e}");
+            label.set_text(&phodder_core::subscriptions::strip_html_tags(html));
+        }
+    }
+}
