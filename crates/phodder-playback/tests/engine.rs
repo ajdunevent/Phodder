@@ -942,3 +942,33 @@ async fn a_preview_that_cant_play_is_reported() {
     let snap = wait_for(&player, "nothing loaded", 5, |s| s.episode.is_none()).await;
     assert!(!snap.preview);
 }
+
+#[tokio::test]
+async fn playback_pauses_when_the_output_stops_taking_audio() {
+    let mut f = Fixture::new();
+    let a = f.episode("A", &f.audio_file("a.mp3", 60), true).await;
+    gst::init().unwrap();
+    let sink = gst::parse::bin_from_description("identity name=gate ! fakesink sync=true", true).unwrap();
+    let gate = sink.by_name("gate").unwrap();
+    let player = Player::spawn(Config { db: f.db.clone(), audio_sink: Some(sink.upcast()) }).unwrap();
+    let mut events = player.subscribe();
+
+    player.play().await.unwrap();
+    wait_for(&player, "A playing", 5, playing(a)).await;
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    // Each buffer now takes 12 s to pass: the output holds audio and plays none.
+    gate.set_property("sleep-time", 12_000_000u32);
+
+    let paused = wait_for(&player, "the stall to pause playback", 15, |s| s.status == Status::Paused).await;
+    assert_eq!(paused.episode.map(|e| e.id), Some(a), "the episode stays loaded");
+    let stalled = tokio::time::timeout(Duration::from_secs(1), async {
+        loop {
+            if let Ok(Event::OutputStalled) = events.recv().await {
+                return;
+            }
+        }
+    })
+    .await;
+    assert!(stalled.is_ok(), "no OutputStalled event");
+    gate.set_property("sleep-time", 0u32);
+}

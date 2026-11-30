@@ -132,6 +132,8 @@ pub enum Event {
     /// reloaded, paused, instead of playing the next one.
     EpisodeFailed { episode_id: i64, message: String, file_problem: bool, requested: bool },
     PreviewFailed { message: String },
+    /// Playing, but the output stopped taking audio; playback was paused.
+    OutputStalled,
 }
 
 #[derive(Debug)]

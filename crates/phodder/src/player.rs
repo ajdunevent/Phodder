@@ -143,6 +143,10 @@ impl PlayerCore {
                     let error = crate::i18n::gettext_f("Couldn't play an episode, so it was skipped: {error}", &[("error", &message)]);
                     let _ = self.ui_tx.send(crate::ui::UiUpdate::Error(error)).await;
                 }
+                Event::OutputStalled => {
+                    let notice = crate::i18n::gettext("Audio output isn't playing, so playback was paused. Check your speaker or headphones.");
+                    let _ = self.ui_tx.send(crate::ui::UiUpdate::Notice(notice)).await;
+                }
                 Event::PreviewFailed { message } => {
                     tracing::warn!("preview could not be played: {message}");
                     let _ = self.ui_tx.send(crate::ui::UiUpdate::Notice(crate::i18n::gettext("Couldn't play the preview"))).await;

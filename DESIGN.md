@@ -521,6 +521,11 @@ choices worth remembering:
   next press resumes the peer. Going back to Phodder while the peer is
   still open leaves BlueZ on the peer unless that app does the same (as
   Paradon is meant to) or BlueZ is patched to follow the playing player.
+- Stalled output: playing with a position that hasn't moved for 8 s
+  (`STALL_TIMEOUT`, not during a seek) pauses and sends `OutputStalled`,
+  shown as a notice. Seen with a headset left in its hands-free profile
+  with no call link: the sink took about three minutes of audio and played
+  none, so Phodder said Playing while nothing moved.
 - Bluetooth auto-pause/resume is **not** something MPRIS provides —
   `bluetooth_watch.rs` follows where the stream plays: pulsesink's
   `current-device` (read through `Player::output_device`) names a

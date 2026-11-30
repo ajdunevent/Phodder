@@ -19,6 +19,11 @@ const LOAD_RETRIES: u32 = 3;
 const LOAD_RETRY_DELAY: Duration = Duration::from_secs(3);
 /// Fallback for a seek whose ASYNC_DONE never arrives.
 const SEEK_TIMEOUT: Duration = Duration::from_secs(3);
+/// Playing with a position that hasn't moved this long means the audio
+/// output stopped taking sound (seen with a Bluetooth headset left in its
+/// hands-free profile with no call link: about three minutes queued, none
+/// played). Playback pauses instead of claiming to play.
+const STALL_TIMEOUT: Duration = Duration::from_secs(8);
 /// On resume, a pipeline position this far from where playback was paused
 /// is treated as lost. Seen after Bluetooth sinks disconnect and reconnect
 /// while paused: playback restarted from 0.
@@ -71,6 +76,8 @@ struct Engine {
     /// The episode whose speed the user changed while it was loaded. It
     /// keeps that speed through reloads instead of its podcast's.
     rate_chosen_for: Option<i64>,
+    /// The position last seen moving while playing, and when.
+    stall_check: Option<(u64, Instant)>,
     /// Last known position, or the target of a pending load/seek. Only
     /// overwritten by a successful position query, so a failed query never
     /// turns into a saved position of 0.
@@ -141,6 +148,7 @@ pub(crate) fn spawn(
         current: None,
         rate: 1.0,
         rate_chosen_for: None,
+        stall_check: None,
         position_ms: 0,
         position_at: now,
         duration_ms: None,
@@ -1025,9 +1033,13 @@ impl Engine {
             }
         }
         if self.phase != (Phase::Ready { playing: true }) {
+            self.stall_check = None;
             return;
         }
         self.refresh_position();
+        if self.check_stall().await {
+            return;
+        }
         self.check_chapter_skip().await;
         self.check_played_threshold().await;
         if self.last_persist.elapsed() >= PERSIST_INTERVAL {
@@ -1035,6 +1047,32 @@ impl Engine {
         }
         if self.last_publish.elapsed() >= PUBLISH_INTERVAL {
             self.publish();
+        }
+    }
+
+    /// Pauses when the position stopped moving while playing. True if it did.
+    async fn check_stall(&mut self) -> bool {
+        if self.seek_in_flight.is_some() {
+            self.stall_check = None;
+            return false;
+        }
+        match self.stall_check {
+            Some((position, since)) if position == self.position_ms => {
+                if since.elapsed() < STALL_TIMEOUT {
+                    return false;
+                }
+                tracing::warn!("position stuck at {position}ms for {}s while playing; pausing", STALL_TIMEOUT.as_secs());
+                self.stall_check = None;
+                if let Err(e) = self.pause().await {
+                    tracing::error!("failed to pause a stalled episode: {e:#}");
+                }
+                let _ = self.events.send(Event::OutputStalled);
+                true
+            }
+            _ => {
+                self.stall_check = Some((self.position_ms, Instant::now()));
+                false
+            }
         }
     }
 

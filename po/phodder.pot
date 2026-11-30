@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: phodder\n"
 "Report-Msgid-Bugs-To: https://github.com/\n"
-"POT-Creation-Date: 2026-11-30 10:00-0600\n"
+"POT-Creation-Date: 2026-11-30 11:01-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -105,7 +105,13 @@ msgstr ""
 msgid "Couldn't play an episode, so it was skipped: {error}"
 msgstr ""
 
-#: crates/phodder/src/player.rs:148 crates/phodder/src/service/commands.rs:87
+#: crates/phodder/src/player.rs:147
+msgid ""
+"Audio output isn't playing, so playback was paused. Check your speaker or "
+"headphones."
+msgstr ""
+
+#: crates/phodder/src/player.rs:152 crates/phodder/src/service/commands.rs:87
 msgid "Couldn't play the preview"
 msgstr ""
 
