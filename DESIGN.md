@@ -223,7 +223,12 @@ choices worth remembering:
   bullet's line. html2pango, used before, dropped everything after an
   unclosed `<ul>` (Linux Lads episode 170 lost its last sections). Markup
   Pango rejects is shown as plain text. Long text isn't selectable, so
-  touch drags scroll. Timestamps are links that seek.
+  touch drags scroll. Links aren't `<a>` tags: a GtkLabel with links claims
+  every press on it (its click gesture), so once the notes filled the
+  view nothing could be scrolled by touch. They're styled spans, and a
+  click gesture of ours that claims only on release finds the link under
+  the tap from the offsets `to_pango_linked` returns. Timestamps are links
+  that seek. Links can't be reached with Tab.
 - Keyboard: Space play/pause (unless a button, switch, checkbox or row
   has focus, which Space presses), Ctrl+←/→ skip, Ctrl+Shift+←/→
   chapters, Alt+↑/↓ moves a focused Queue episode within its group,

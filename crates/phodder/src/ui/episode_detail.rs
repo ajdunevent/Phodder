@@ -573,27 +573,27 @@ fn show_notes(html: Option<&str>, seekable_episode: Option<i64>) -> gtk4::Box {
     let section = gtk4::Box::builder().orientation(gtk4::Orientation::Vertical).spacing(8).build();
     section.append(&section_heading(&gettext("Show Notes")));
     // Not selectable: on touch, a drag over selectable text selects it
-    // instead of scrolling. Links still work.
+    // instead of scrolling.
     let label = gtk4::Label::builder().wrap(true).xalign(0.0).build();
     match html {
         Some(html) if !html.trim().is_empty() => {
             let html = if seekable_episode.is_some() { phodder_core::show_notes::linkify_timestamps(html) } else { html.to_string() };
-            set_html(&label, &html);
+            let on_link: LinkHandler = std::rc::Rc::new(move |uri: &str| match phodder_core::show_notes::parse_seek_link(uri) {
+                Some(ms) => {
+                    if let Some(episode_id) = seekable_episode {
+                        seek_or_play(episode_id, ms);
+                    }
+                    true
+                }
+                None => false,
+            });
+            set_html(&label, &html, Some(on_link));
         }
         _ => {
             label.set_label(&gettext("No show notes."));
             label.add_css_class("dim-label");
         }
     }
-    label.connect_activate_link(move |_, uri| match phodder_core::show_notes::parse_seek_link(uri) {
-        Some(ms) => {
-            if let Some(episode_id) = seekable_episode {
-                seek_or_play(episode_id, ms);
-            }
-            gtk4::glib::Propagation::Stop
-        }
-        None => gtk4::glib::Propagation::Proceed,
-    });
     section.append(&label);
     section
 }

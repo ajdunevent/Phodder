@@ -1110,7 +1110,7 @@ pub(super) fn fill_podcast_info(
 pub(super) fn set_podcast_description(label: &gtk4::Label, description_html: Option<&str>) {
     label.remove_css_class("dim-label");
     match description_html {
-        Some(html) if !html.is_empty() => set_html(label, html),
+        Some(html) if !html.is_empty() => set_html(label, html, None),
         _ => {
             label.set_label(&gettext("No description available."));
             label.add_css_class("dim-label");

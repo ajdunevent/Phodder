@@ -120,11 +120,31 @@ mod tests {
 /// get bullets or numbers, indented per level, with a `<p>` inside an item
 /// staying on the bullet's line.
 pub fn to_pango(html: &str) -> String {
+    write_pango(html, None).markup
+}
+
+/// Show notes as Pango markup with links written as `link_open` … `</span>`
+/// instead of `<a>`, and where each link's text is.
+pub struct LinkedMarkup {
+    pub markup: String,
+    /// (start, end, URI): byte offsets into the text the markup displays.
+    pub links: Vec<(usize, usize, String)>,
+}
+
+/// Like [`to_pango`], for a label that handles taps on links itself. A
+/// GtkLabel with `<a>` links claims every touch on it, which stops the
+/// scrolled window around it from scrolling by touch.
+pub fn to_pango_linked(html: &str, link_open: &str) -> LinkedMarkup {
+    write_pango(html, Some(link_open))
+}
+
+fn write_pango(html: &str, link_open: Option<&str>) -> LinkedMarkup {
     use html5ever::tendril::TendrilSink;
     let dom = html5ever::parse_document(markup5ever_rcdom::RcDom::default(), Default::default()).one(html);
-    let mut writer = PangoWriter::default();
+    let mut writer = PangoWriter { link_open: link_open.map(str::to_string), ..Default::default() };
     writer.walk(&dom.document);
-    writer.out.trim_end().to_string()
+    let markup = writer.out.trim_end().to_string();
+    LinkedMarkup { markup, links: writer.links }
 }
 
 #[derive(Default)]
@@ -140,8 +160,20 @@ struct PangoWriter {
     /// (ordered, next number) for each open list.
     lists: Vec<(bool, u32)>,
     in_pre: bool,
-    /// (open tag, close tag, written yet) for each enclosing inline element.
-    inline_tags: Vec<(String, String, bool)>,
+    inline_tags: Vec<InlineTag>,
+    /// Bytes of displayed text written so far.
+    plain_len: usize,
+    link_open: Option<String>,
+    links: Vec<(usize, usize, String)>,
+}
+
+/// An enclosing inline element, opened only once text is written inside it.
+struct InlineTag {
+    open: String,
+    close: String,
+    href: Option<String>,
+    /// Where its text starts, once opened.
+    start: Option<usize>,
 }
 
 impl PangoWriter {
@@ -170,8 +202,8 @@ impl PangoWriter {
             "script" | "style" | "head" | "title" | "img" | "iframe" | "noscript" | "svg" => {}
             "br" => {
                 self.pending_bullet_out();
-                self.out.push('\n');
-                self.out.push_str(&self.indent);
+                let line = format!("\n{}", self.indent);
+                self.push_plain(&line);
             }
             "hr" => self.block(2),
             "p" | "div" | "section" | "article" | "header" | "footer" | "table" | "tr" | "dl" | "dt" | "dd" | "figure" => {
@@ -226,7 +258,15 @@ impl PangoWriter {
                 self.block(1);
             }
             "a" => match attr("href").filter(|href| !href.trim_start().to_ascii_lowercase().starts_with("javascript:")) {
-                Some(href) => self.inline(&format!("<a href=\"{}\">", escape(&href)), "</a>", node),
+                Some(href) => {
+                    let (open, close) = match &self.link_open {
+                        Some(open) => (open.clone(), "</span>".to_string()),
+                        None => (format!("<a href=\"{}\">", escape(&href)), "</a>".to_string()),
+                    };
+                    self.inline_tags.push(InlineTag { open, close, href: Some(href), start: None });
+                    self.children(node);
+                    self.close_inline();
+                }
                 None => self.children(node),
             },
             "b" | "strong" => self.inline("<b>", "</b>", node),
@@ -245,20 +285,33 @@ impl PangoWriter {
     /// Wraps the node's content in a Pango tag, opened only once text is
     /// written: Pango rejects some empty tags, and they show nothing anyway.
     fn inline(&mut self, open: &str, close: &str, node: &markup5ever_rcdom::Handle) {
-        self.inline_tags.push((open.to_string(), close.to_string(), false));
+        self.inline_tags.push(InlineTag { open: open.to_string(), close: close.to_string(), href: None, start: None });
         self.children(node);
-        if let Some((_, close, true)) = self.inline_tags.pop() {
-            self.out.push_str(&close);
+        self.close_inline();
+    }
+
+    fn close_inline(&mut self) {
+        let Some(tag) = self.inline_tags.pop() else { return };
+        let Some(start) = tag.start else { return };
+        self.out.push_str(&tag.close);
+        if let Some(href) = tag.href {
+            self.links.push((start, self.plain_len, href));
         }
     }
 
     fn open_inline_tags(&mut self) {
-        for (open, _, opened) in self.inline_tags.iter_mut() {
-            if !*opened {
-                self.out.push_str(open);
-                *opened = true;
+        for tag in self.inline_tags.iter_mut() {
+            if tag.start.is_none() {
+                self.out.push_str(&tag.open);
+                tag.start = Some(self.plain_len);
             }
         }
+    }
+
+    /// Writes displayed text (escaped); markup tags go straight to `out`.
+    fn push_plain(&mut self, text: &str) {
+        self.out.push_str(&escape(text));
+        self.plain_len += text.len();
     }
 
     fn block(&mut self, breaks: u8) {
@@ -276,12 +329,11 @@ impl PangoWriter {
 
     fn flush_breaks(&mut self) {
         if self.pending_breaks > 0 && !self.out.is_empty() {
-            for _ in 0..self.pending_breaks {
-                self.out.push('\n');
-            }
+            let mut lines = "\n".repeat(usize::from(self.pending_breaks));
             if self.pending_bullet.is_none() {
-                self.out.push_str(&self.indent);
+                lines.push_str(&self.indent);
             }
+            self.push_plain(&lines);
         }
         self.pending_breaks = 0;
         self.pending_bullet_out();
@@ -290,9 +342,9 @@ impl PangoWriter {
     fn pending_bullet_out(&mut self) {
         if let Some(bullet) = self.pending_bullet.take() {
             if !self.out.is_empty() && !self.out.ends_with('\n') {
-                self.out.push('\n');
+                self.push_plain("\n");
             }
-            self.out.push_str(&bullet);
+            self.push_plain(&bullet);
         }
     }
 
@@ -318,14 +370,15 @@ impl PangoWriter {
         if text.trim().is_empty() && !self.in_pre {
             // Whitespace between words stays; whitespace between blocks goes.
             if !text.is_empty() && self.pending_breaks == 0 && self.pending_bullet.is_none() && !self.at_line_start() && !self.out.ends_with(' ') {
-                self.out.push(' ');
+                self.push_plain(" ");
             }
             return;
         }
         self.flush_breaks();
         let text = if self.at_line_start() || self.out.ends_with(' ') { text.trim_start() } else { &text };
+        let text = text.to_string();
         self.open_inline_tags();
-        self.out.push_str(&escape(text));
+        self.push_plain(&text);
     }
 }
 
@@ -366,6 +419,16 @@ mod pango_tests {
         assert_eq!(to_pango("Fish &amp; chips <script>alert(1)</script>&lt;3"), "Fish &amp; chips &lt;3");
         assert_eq!(to_pango("<a href=\"javascript:x()\">link</a>"), "link");
         assert_eq!(to_pango("<b></b>plain"), "plain");
+    }
+
+    #[test]
+    fn linked_markup_says_where_each_link_is() {
+        let linked = super::to_pango_linked("<p>Café <a href=\"https://u.example\">here &amp; there</a> now</p><ul><li><a href=\"x\">B</a></li></ul>", "<span underline=\"single\">");
+        assert_eq!(linked.markup, "Café <span underline=\"single\">here &amp; there</span> now\n\n• <span underline=\"single\">B</span>");
+        let text = "Café here & there now\n\n• B";
+        let found: Vec<&str> = linked.links.iter().map(|(start, end, _)| &text[*start..*end]).collect();
+        assert_eq!(found, ["here & there", "B"]);
+        assert_eq!(linked.links[0].2, "https://u.example");
     }
 
     #[test]

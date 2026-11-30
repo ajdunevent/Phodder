@@ -615,28 +615,100 @@ pub(super) fn connect_speed_settled(scale: &gtk4::Scale, f: impl Fn(f64) + 'stat
     });
 }
 
+/// What a tap on a show notes link does; `None` opens it in the browser.
+pub(super) type LinkHandler = std::rc::Rc<dyn Fn(&str) -> bool>;
+
+/// The links of a label filled by `set_html`, and its handler.
+struct HtmlLinks {
+    links: Vec<(usize, usize, String)>,
+    on_link: Option<LinkHandler>,
+}
+
+const HTML_LINKS_KEY: &str = "phodder-html-links";
+
 /// Shows feed HTML (show notes, a podcast's description) in a label. Markup
 /// Pango won't accept is shown as plain text instead of nothing.
-pub(super) fn set_html(label: &gtk4::Label, html: &str) {
-    let markup = phodder_core::show_notes::to_pango(html);
-    // GtkLabel takes <a> out before Pango sees the markup; Pango alone
-    // rejects it, so links are checked as spans.
-    let mut checkable = String::with_capacity(markup.len());
-    let mut rest = markup.as_str();
-    while let Some(start) = rest.find("<a href=\"") {
-        checkable.push_str(&rest[..start]);
-        let after = &rest[start..];
-        let end = after.find("\">").map_or(after.len(), |i| i + 2);
-        checkable.push_str("<span>");
-        rest = &after[end..];
-    }
-    checkable.push_str(rest);
-    let checkable = checkable.replace("</a>", "</span>");
-    match gtk4::pango::parse_markup(&checkable, '\0') {
-        Ok(_) => label.set_markup(&markup),
+///
+/// Links are drawn as styled spans and tapped through a gesture of ours:
+/// GtkLabel claims every press on a label with `<a>` links, which kept the
+/// scrolled window around long notes from scrolling by touch. `on_link`
+/// returns true when it handled the URI.
+pub(super) fn set_html(label: &gtk4::Label, html: &str, on_link: Option<LinkHandler>) {
+    let style = libadwaita::StyleManager::default();
+    let color = style.accent_color().to_standalone_rgba(style.is_dark());
+    let link_open = format!(
+        "<span foreground=\"#{:02x}{:02x}{:02x}\" underline=\"single\">",
+        (color.red() * 255.0).round() as u8,
+        (color.green() * 255.0).round() as u8,
+        (color.blue() * 255.0).round() as u8,
+    );
+    let linked = phodder_core::show_notes::to_pango_linked(html, &link_open);
+    let links = match gtk4::pango::parse_markup(&linked.markup, '\0') {
+        Ok(_) => {
+            label.set_markup(&linked.markup);
+            linked.links
+        }
         Err(e) => {
             tracing::warn!("show notes markup was rejected, showing plain text: {e}");
             label.set_text(&phodder_core::subscriptions::strip_html_tags(html));
+            Vec::new()
         }
+    };
+    let first_time = unsafe { label.data::<HtmlLinks>(HTML_LINKS_KEY) }.is_none();
+    // SAFETY: only this function stores or reads this key, always as HtmlLinks.
+    unsafe { label.set_data(HTML_LINKS_KEY, HtmlLinks { links, on_link }) };
+    if first_time {
+        install_link_handling(label);
     }
+}
+
+/// The link under a point in the label's coordinates.
+fn link_at(label: &gtk4::Label, x: f64, y: f64) -> Option<String> {
+    // SAFETY: as in set_html.
+    let data = unsafe { label.data::<HtmlLinks>(HTML_LINKS_KEY) }?;
+    let links = unsafe { &data.as_ref().links };
+    if links.is_empty() {
+        return None;
+    }
+    let layout = label.layout();
+    let (offset_x, offset_y) = label.layout_offsets();
+    let scale = f64::from(gtk4::pango::SCALE);
+    let (inside, index, _) = layout.xy_to_index(((x - f64::from(offset_x)) * scale) as i32, ((y - f64::from(offset_y)) * scale) as i32);
+    if !inside {
+        return None;
+    }
+    let index = usize::try_from(index).ok()?;
+    links.iter().find(|(start, end, _)| (*start..*end).contains(&index)).map(|(_, _, uri)| uri.clone())
+}
+
+fn install_link_handling(label: &gtk4::Label) {
+    // Claims only on release, so a drag that starts on a link still scrolls:
+    // the scrolled window takes the touch and this gesture is cancelled.
+    let click = gtk4::GestureClick::new();
+    click.connect_released(|gesture, n_press, x, y| {
+        let Some(label) = gesture.widget().and_downcast::<gtk4::Label>() else { return };
+        if n_press != 1 {
+            return;
+        }
+        let Some(uri) = link_at(&label, x, y) else { return };
+        gesture.set_state(gtk4::EventSequenceState::Claimed);
+        // SAFETY: as in set_html.
+        let handler = unsafe { label.data::<HtmlLinks>(HTML_LINKS_KEY).and_then(|d| d.as_ref().on_link.clone()) };
+        if handler.is_some_and(|handler| handler(&uri)) {
+            return;
+        }
+        let window = label.root().and_downcast::<gtk4::Window>();
+        gtk4::UriLauncher::new(&uri).launch(window.as_ref(), gtk4::gio::Cancellable::NONE, |result| {
+            if let Err(e) = result {
+                tracing::warn!("couldn't open a show notes link: {e}");
+            }
+        });
+    });
+    label.add_controller(click);
+    let motion = gtk4::EventControllerMotion::new();
+    motion.connect_motion(|controller, x, y| {
+        let Some(label) = controller.widget().and_downcast::<gtk4::Label>() else { return };
+        label.set_cursor_from_name(link_at(&label, x, y).is_some().then_some("pointer"));
+    });
+    label.add_controller(motion);
 }

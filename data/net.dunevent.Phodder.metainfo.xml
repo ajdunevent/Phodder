@@ -43,6 +43,13 @@
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
   <releases>
+    <release version="0.2.6" date="2026-11-30">
+      <description>
+        <ul>
+          <li>Long show notes and podcast descriptions scroll by touch all the way down, including when the drag starts on the text.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.5" date="2026-11-30">
       <description>
         <ul>
