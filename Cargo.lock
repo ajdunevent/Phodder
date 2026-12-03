@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "phodder"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -2288,7 +2288,7 @@ dependencies = [
 
 [[package]]
 name = "phodder-core"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "chrono",
  "globset",
@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "phodder-playback"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "anyhow",
  "chrono",

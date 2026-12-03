@@ -43,6 +43,14 @@
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
   <releases>
+    <release version="0.2.7" date="2026-12-03">
+      <description>
+        <ul>
+          <li>Pressing a headset's or car's previous or next button several times keeps seeking, instead of restarting the episode or skipping to the next one.</li>
+          <li>Playback pauses with a notice when the audio output stops playing sound, instead of claiming to play.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.6" date="2026-11-30">
       <description>
         <ul>

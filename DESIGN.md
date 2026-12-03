@@ -502,14 +502,13 @@ choices worth remembering:
   when switched off. Play with nothing loaded resumes the most recently
   played unfinished queued episode (`last_in_progress`) before falling
   back to the front of the queue, which may have changed meanwhile.
-- MPRIS Previous and Next skip back and forward by the skip intervals; a
-  second press within 700 ms restarts the episode or moves to the next
-  one (undoing the first press's skip, so the episode left keeps its
-  place). Headsets have only these buttons, and when Previous meant
-  restart, a stray press (likely what restarted episodes on Bluetooth
-  reconnects) lost the listener's place.
-  Long presses aren't handled: they don't reach MPRIS as anything
-  distinct.
+- MPRIS Previous and Next skip back and forward by the skip intervals, on
+  every press. When Previous meant restart, a stray press (likely what
+  restarted episodes on Bluetooth reconnects) lost the listener's place.
+  A double press once restarted or moved to the next episode, but
+  pressing a car's button several times to seek further back then
+  restarted the episode; AntennaPod and Kasts just keep seeking. Long
+  presses aren't handled: they don't reach MPRIS as anything distinct.
 - Phodder gives up its MPRIS name while another player plays
   (`mpris_presence.rs`). BlueZ, through mpris-proxy, sends a headset's
   buttons to the first registered player and moves on only when that
