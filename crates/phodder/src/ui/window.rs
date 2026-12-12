@@ -504,24 +504,22 @@ pub fn build_window(
 
     // Refresh is app-wide, so it lives in the header bar; Add Feed is on the
     // Subscriptions tab.
-    let refresh_button = gtk4::Button::from_icon_name("phodder-refresh-symbolic");
-    refresh_button.set_tooltip_text(Some(&gettext("Refresh All")));
-    {
-        // The icon turns while a refresh runs, as in Owlet. The bundled
-        // icon's loop is centred at (7.5, 8.5), half a pixel off the icon's
-        // centre, so it turns about that point to keep from wobbling.
-        let css = gtk4::CssProvider::new();
-        css.load_from_string(
-            "@keyframes phodder-spin {
-               from { -gtk-icon-transform: translate(-0.5px, 0.5px) rotate(0deg) translate(0.5px, -0.5px); }
-               to { -gtk-icon-transform: translate(-0.5px, 0.5px) rotate(360deg) translate(0.5px, -0.5px); }
-             }
-             .phodder-spinning image { animation: phodder-spin 1s linear infinite; }",
-        );
-        if let Some(display) = gtk4::gdk::Display::default() {
-            gtk4::style_context_add_provider_for_display(&display, &css, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
-        }
-    }
+    // Shows a spinner in place of the icon while a refresh runs, as in
+    // Salutations.
+    let refresh_icons = gtk4::Stack::new();
+    refresh_icons.add_named(&gtk4::Image::from_icon_name("view-refresh-symbolic"), Some("icon"));
+    // A spinner grows to fill the header bar button, so it is held to the
+    // icon's size.
+    let refresh_spinner = libadwaita::Spinner::builder()
+        .width_request(16)
+        .height_request(16)
+        .halign(gtk4::Align::Center)
+        .valign(gtk4::Align::Center)
+        .build();
+    refresh_icons.add_named(&refresh_spinner, Some("spinner"));
+    let refresh_button = gtk4::Button::builder().child(&refresh_icons).tooltip_text(gettext("Refresh All")).build();
+    // A custom child loses the styling icon buttons get from their icon names.
+    refresh_button.add_css_class("image-button");
     header_bar.pack_start(&refresh_button);
     {
         let command_tx = command_tx.clone();
@@ -1156,6 +1154,7 @@ pub fn build_window(
     }
     let notice_overlay = main_toast_overlay.clone();
     let refresh_button_for_updates = refresh_button.clone();
+    let refresh_icons_for_updates = refresh_icons.clone();
     gtk4::glib::spawn_future_local(async move {
         while let Ok(update) = update_rx.recv().await {
             match update {
@@ -1343,11 +1342,10 @@ pub fn build_window(
                 }
                 UiUpdate::Refreshing(running) => {
                     let button = &refresh_button_for_updates;
+                    refresh_icons_for_updates.set_visible_child_name(if running { "spinner" } else { "icon" });
                     if running {
-                        button.add_css_class("phodder-spinning");
                         button.update_property(&[gtk4::accessible::Property::Label(&gettext("Refresh All, refreshing"))]);
                     } else {
-                        button.remove_css_class("phodder-spinning");
                         button.update_property(&[gtk4::accessible::Property::Label(&gettext("Refresh All"))]);
                     }
                 }

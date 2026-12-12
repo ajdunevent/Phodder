@@ -269,7 +269,10 @@ choices worth remembering:
 - Within a group: new episodes always insert at the bottom by download
   time (auto-sort simplified to this single rule); manual drag reorder,
   "send to front/back of group" always available; moving an episode out
-  of its group is UI-prevented.
+  of its group is UI-prevented. The drag area is the handle and the
+  thumbnail, tinted with the group's color; it claims a press, so a touch
+  drag there reorders instead of scrolling, and a tap still opens the
+  episode. The handle alone was too narrow to hit.
 - "Now playing" = virtual group 0/slot 0. Playing anything moves it
   there. An interrupted episode with at least 30 seconds of progress
   resumes next: within the same group it goes right after the new
@@ -425,9 +428,8 @@ choices worth remembering:
   URL an episode's path is cleared so it shows its show's artwork. A feed
   refresh re-caches a show's artwork, but an episode's is only cached when
   the episode is added.
-- The Refresh button's icon (Adwaita's view-refresh, bundled as
-  `phodder-refresh-symbolic` so no theme replaces it) turns about its
-  loop's centre, (7.5, 8.5), while any refresh runs, as Owlet's does, from a `Refreshing` update the service sends when the first
+- The Refresh button shows a spinner in place of its icon while any
+  refresh runs, as Salutations' search button does, from a `Refreshing` update the service sends when the first
   overlapping refresh starts and the last one ends; new windows get it in
   their catch-up.
 - Dedup by normalized feed URL. Results already subscribed to show a

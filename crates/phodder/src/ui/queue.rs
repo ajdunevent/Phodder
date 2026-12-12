@@ -125,31 +125,43 @@ pub(super) fn build_queue_page_from_data(
             .subtitle_lines(1)
             .build();
 
-        // The drag source, left of the row as a sibling in a plain Box so it
-        // sits flush without negative margins fighting row padding.
+        // The drag area: the handle and the thumbnail, left of the row as a
+        // sibling in a plain Box so it sits flush without negative margins
+        // fighting row padding. The handle alone was too narrow to hit.
         let grab_handle = decorative_image();
         grab_handle.set_icon_name(Some("list-drag-handle-symbolic"));
-        grab_handle.set_tooltip_text(Some(&gettext("Drag to reorder within this group")));
         grab_handle.set_size_request(20, -1);
-        grab_handle.set_vexpand(true);
-        grab_handle.set_valign(gtk4::Align::Fill);
-        if let Some((r, g, b)) = episode.group_color.as_deref().and_then(parse_rgb_components) {
-            // Tinted like the group header.
-            let widget_name = format!("queue-grab-handle-{}", episode.episode_id);
-            grab_handle.set_widget_name(&widget_name);
-            let css = gtk4::CssProvider::new();
-            css.load_from_string(&format!("#{widget_name} {{ background-color: rgba({r},{g},{b},0.25); }}"));
-            if let Some(display) = gtk4::gdk::Display::default() {
-                gtk4::style_context_add_provider_for_display(&display, &css, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
-            }
-        }
-
+        grab_handle.set_valign(gtk4::Align::Center);
         let thumbnail = load_thumbnail_image(
             &[episode.artwork_local_path.as_deref(), episode.subscription_artwork_local_path.as_deref()],
             "audio-x-generic-symbolic",
             64,
         );
-        episode_row.add_prefix(&thumbnail);
+        thumbnail.set_margin_start(6);
+        thumbnail.set_margin_end(6);
+        thumbnail.set_valign(gtk4::Align::Center);
+        let grip = gtk4::Box::builder().orientation(gtk4::Orientation::Horizontal).build();
+        grip.append(&grab_handle);
+        grip.append(&thumbnail);
+        grip.set_tooltip_text(Some(&gettext("Drag to reorder within this group")));
+        let row_name = format!("queue-episode-row-{}", episode.episode_id);
+        episode_row.set_widget_name(&row_name);
+        let grip_name = format!("queue-grip-{}", episode.episode_id);
+        grip.set_widget_name(&grip_name);
+        {
+            // The title keeps its old distance from the image: half a margin
+            // of tint, then half of the row's own.
+            let mut css = format!("#{row_name} > box.header {{ padding-left: 6px; }}");
+            if let Some((r, g, b)) = episode.group_color.as_deref().and_then(parse_rgb_components) {
+                // Tinted like the group header.
+                css.push_str(&format!("#{grip_name} {{ background-color: rgba({r},{g},{b},0.25); }}"));
+            }
+            let provider = gtk4::CssProvider::new();
+            provider.load_from_string(&css);
+            if let Some(display) = gtk4::gdk::Display::default() {
+                gtk4::style_context_add_provider_for_display(&display, &provider, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
+            }
+        }
         selection.attach_row(&episode_row, selection::Item::Episode(episode.episode_id));
 
         // The one action: Play, or Pause for the playing episode. Removing
@@ -179,16 +191,37 @@ pub(super) fn build_queue_page_from_data(
             drag_source.set_content(Some(&content));
         }
         {
-            // The drag icon is a snapshot of the whole row, hotspot at the
-            // handle; the default icon was just the handle. Measured at
-            // drag-begin, when the row has a height.
-            let episode_row_for_icon = episode_row.clone();
+            // The drag icon is a snapshot of the whole row, hotspot on the
+            // drag area. Measured at drag-begin, when the row has a height.
+            let grip_for_icon = grip.clone();
             drag_source.connect_drag_begin(move |source, _| {
-                let paintable = gtk4::WidgetPaintable::new(Some(&episode_row_for_icon));
-                source.set_icon(Some(&paintable), 10, episode_row_for_icon.height() / 2);
+                let Some(row) = grip_for_icon.parent() else { return };
+                let paintable = gtk4::WidgetPaintable::new(Some(&row));
+                source.set_icon(Some(&paintable), grip_for_icon.width() / 2, row.height() / 2);
             });
         }
-        grab_handle.add_controller(drag_source);
+        {
+            // Claimed on press, so a touch drag on the drag area moves the
+            // episode instead of scrolling the list: the scrolled window
+            // claims vertical drags before the drag source starts. Grouped
+            // with the drag source, which shares the claim. A tap still opens
+            // the episode.
+            let press = gtk4::GestureClick::new();
+            press.group_with(&drag_source);
+            press.connect_pressed(|gesture, _, _, _| {
+                gesture.set_state(gtk4::EventSequenceState::Claimed);
+            });
+            press.connect_released(|gesture, n_press, _, _| {
+                if n_press != 1 {
+                    return;
+                }
+                if let Some(row) = gesture.widget().and_then(|w| w.ancestor(gtk4::ListBoxRow::static_type())).and_downcast::<gtk4::ListBoxRow>() {
+                    row.activate();
+                }
+            });
+            grip.add_controller(press);
+        }
+        grip.add_controller(drag_source);
 
         let drop_target = gtk4::DropTarget::new(i64::static_type(), gtk4::gdk::DragAction::MOVE);
         {
@@ -224,7 +257,7 @@ pub(super) fn build_queue_page_from_data(
 
         episode_row.set_hexpand(true);
         let row_with_handle = gtk4::Box::builder().orientation(gtk4::Orientation::Horizontal).spacing(0).hexpand(true).build();
-        row_with_handle.append(&grab_handle);
+        row_with_handle.append(&grip);
         row_with_handle.append(&episode_row);
 
         // An explicit ListBoxRow so its padding can be zeroed by id selector,

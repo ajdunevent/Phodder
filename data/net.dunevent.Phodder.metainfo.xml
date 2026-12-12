@@ -43,6 +43,14 @@
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
   <releases>
+    <release version="0.2.8" date="2026-12-10">
+      <description>
+        <ul>
+          <li>Queue episodes can be dragged by their thumbnail as well as the handle, and a drag there no longer scrolls the list instead.</li>
+          <li>The Refresh button shows a spinner while feeds refresh in place of its turning icon.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.7" date="2026-12-03">
       <description>
         <ul>

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: phodder\n"
 "Report-Msgid-Bugs-To: https://github.com/\n"
-"POT-Creation-Date: 2026-12-03 08:23-0600\n"
+"POT-Creation-Date: 2026-12-10 21:36-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -610,35 +610,35 @@ msgstr ""
 msgid "Queue"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:132
+#: crates/phodder/src/ui/queue.rs:146
 msgid "Drag to reorder within this group"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:236
+#: crates/phodder/src/ui/queue.rs:269
 msgid "{details}. Alt+Up or Alt+Down moves it within {group}."
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:269
+#: crates/phodder/src/ui/queue.rs:302
 msgid "Already first in {group}"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:271
+#: crates/phodder/src/ui/queue.rs:304
 msgid "Already last in {group}"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:287
+#: crates/phodder/src/ui/queue.rs:320
 msgid "Moved down"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:287
+#: crates/phodder/src/ui/queue.rs:320
 msgid "Moved up"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:481
+#: crates/phodder/src/ui/queue.rs:514
 msgid "Pause"
 msgstr ""
 
-#: crates/phodder/src/ui/queue.rs:481 crates/phodder/src/ui/window.rs:72
+#: crates/phodder/src/ui/queue.rs:514 crates/phodder/src/ui/window.rs:72
 #: crates/phodder/src/ui/window.rs:194
 msgid "Play"
 msgstr ""
@@ -1622,7 +1622,7 @@ msgid "Sync with Nextcloud GPodder Sync"
 msgstr ""
 
 #: data/net.dunevent.Phodder.metainfo.xml:17
-#: data/net.dunevent.Phodder.metainfo.xml:160
+#: data/net.dunevent.Phodder.metainfo.xml:175
 msgid "Pauses for calls and resumes when Bluetooth reconnects"
 msgstr ""
 
@@ -1632,202 +1632,220 @@ msgstr ""
 
 #: data/net.dunevent.Phodder.metainfo.xml:49
 msgid ""
+"Queue episodes can be dragged by their thumbnail as well as the handle, and "
+"a drag there no longer scrolls the list instead."
+msgstr ""
+
+#: data/net.dunevent.Phodder.metainfo.xml:56
+msgid ""
+"Pressing a headset's or car's previous or next button several times keeps "
+"seeking, instead of restarting the episode or skipping to the next one."
+msgstr ""
+
+#: data/net.dunevent.Phodder.metainfo.xml:57
+msgid ""
+"Playback pauses with a notice when the audio output stops playing sound, "
+"instead of claiming to play."
+msgstr ""
+
+#: data/net.dunevent.Phodder.metainfo.xml:64
+msgid ""
 "Long show notes and podcast descriptions scroll by touch all the way down, "
 "including when the drag starts on the text."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:56
+#: data/net.dunevent.Phodder.metainfo.xml:71
 msgid ""
 "Show notes with unclosed or misnested HTML are shown in full instead of "
 "being cut off partway."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:57
+#: data/net.dunevent.Phodder.metainfo.xml:72
 msgid ""
 "List items in show notes stay on the same line as their bullet, and nested "
 "lists are indented."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:64
+#: data/net.dunevent.Phodder.metainfo.xml:79
 msgid ""
 "Episodes whose feed writes dates slightly wrong (like a one-digit hour) are "
 "no longer treated as brand new. They had been listed out of order in Add "
 "Podcast previews and downloaded when subscribing."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:65
+#: data/net.dunevent.Phodder.metainfo.xml:80
 msgid ""
 "Opening a podcast's Episodes tab corrects dates stored wrongly before this "
 "fix."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:72
+#: data/net.dunevent.Phodder.metainfo.xml:87
 msgid ""
 "The desktop's list of background apps shows what Phodder is playing and "
 "whether it's checking for or downloading episodes."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:79
+#: data/net.dunevent.Phodder.metainfo.xml:94
 msgid ""
 "Playback speed is set with a slider, in steps of 0.25×, in the player and "
 "for a podcast's own speed."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:86
+#: data/net.dunevent.Phodder.metainfo.xml:101
 msgid ""
 "In Library, selecting episodes counts and acts on only the episodes the "
 "current filter shows."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:87
+#: data/net.dunevent.Phodder.metainfo.xml:102
 msgid ""
 "A podcast's Episodes tab can select one page or every episode, and "
 "selections on other pages count."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:88
+#: data/net.dunevent.Phodder.metainfo.xml:103
 msgid "Downloading more than 20 selected episodes asks first."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:95
+#: data/net.dunevent.Phodder.metainfo.xml:110
 msgid "The Refresh button turns smoothly instead of wobbling."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:96
+#: data/net.dunevent.Phodder.metainfo.xml:111
 msgid "Playback resumes after a call you didn't answer."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:97
+#: data/net.dunevent.Phodder.metainfo.xml:112
 msgid ""
 "Select several episodes at once to download, queue, mark, or delete them "
 "together. Long press or right click an episode, or use the Select button."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:98
+#: data/net.dunevent.Phodder.metainfo.xml:113
 msgid ""
 "Podcasts can have their own playback speed. Changing the speed while one "
 "plays lasts for that episode."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:99
+#: data/net.dunevent.Phodder.metainfo.xml:114
 msgid "Trim silence shortens long pauses, for every podcast or only some."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:100
+#: data/net.dunevent.Phodder.metainfo.xml:115
 msgid "Back up your library to a file and restore it, from the main menu."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:101
+#: data/net.dunevent.Phodder.metainfo.xml:116
 msgid ""
 "Play an episode before subscribing, from a podcast's preview in Add Podcast."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:102
+#: data/net.dunevent.Phodder.metainfo.xml:117
 msgid "Calls pause playback on every modem, including a second SIM."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:103
+#: data/net.dunevent.Phodder.metainfo.xml:118
 msgid "A sync problem's Details open Settings at the Sync section."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:110
+#: data/net.dunevent.Phodder.metainfo.xml:125
 msgid ""
 "When the audio output isn't ready, such as a car still connecting, Phodder "
 "tries the episode again instead of skipping to the next one."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:111
+#: data/net.dunevent.Phodder.metainfo.xml:126
 msgid "Switching off a car stereo pauses the episode instead of unloading it."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:112
+#: data/net.dunevent.Phodder.metainfo.xml:127
 msgid "The Refresh button turns while podcasts are refreshing."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:113
+#: data/net.dunevent.Phodder.metainfo.xml:128
 msgid ""
 "Delete All Files in History works, says how many files it deleted, and is "
 "unavailable when there's nothing to delete."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:114
+#: data/net.dunevent.Phodder.metainfo.xml:129
 msgid "Missing podcast and episode artwork is downloaded again."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:115
+#: data/net.dunevent.Phodder.metainfo.xml:130
 msgid ""
 "A failing gPodder or Nextcloud sync shows in the problem bar until it works "
 "again."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:116
+#: data/net.dunevent.Phodder.metainfo.xml:131
 msgid ""
 "Playing with nothing loaded resumes the episode you were listening to, not "
 "whatever is first in the queue."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:123
+#: data/net.dunevent.Phodder.metainfo.xml:138
 msgid ""
 "Headset and media-key previous and next buttons skip back and forward; press "
 "twice to restart the episode or move to the next one."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:124
+#: data/net.dunevent.Phodder.metainfo.xml:139
 msgid "A stray previous press from a headset no longer restarts the episode."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:125
+#: data/net.dunevent.Phodder.metainfo.xml:140
 msgid ""
 "Phodder steps aside from headset and media-key buttons while another player "
 "is playing, so they control that player."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:132
+#: data/net.dunevent.Phodder.metainfo.xml:147
 msgid "A lighter mini player, matching Paradon's."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:133
+#: data/net.dunevent.Phodder.metainfo.xml:148
 msgid "The app icon's play button is now slate with a white outline."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:140
+#: data/net.dunevent.Phodder.metainfo.xml:155
 msgid "Phodder no longer leaves a hidden window running in the background."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:141
+#: data/net.dunevent.Phodder.metainfo.xml:156
 msgid ""
 "Phodder in the background gives memory back after refreshing large feeds."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:142
+#: data/net.dunevent.Phodder.metainfo.xml:157
 msgid ""
 "The player keeps showing the episode when a Bluetooth device disconnects."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:143
+#: data/net.dunevent.Phodder.metainfo.xml:158
 msgid "The app icon is taller, to match other icons of its shape."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:149
+#: data/net.dunevent.Phodder.metainfo.xml:164
 msgid "Quit now also stops Phodder in the background."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:154
+#: data/net.dunevent.Phodder.metainfo.xml:169
 msgid "First release."
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:156
+#: data/net.dunevent.Phodder.metainfo.xml:171
 msgid "A queue ordered by group, so daily shows come first"
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:157
+#: data/net.dunevent.Phodder.metainfo.xml:172
 msgid "Background refreshes and downloads, with filters and expiry per podcast"
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:158
+#: data/net.dunevent.Phodder.metainfo.xml:173
 msgid "Chapters, automatic chapter skipping and transcripts"
 msgstr ""
 
-#: data/net.dunevent.Phodder.metainfo.xml:159
+#: data/net.dunevent.Phodder.metainfo.xml:174
 msgid "Sync with Nextcloud GPodder Sync and gpodder.net"
 msgstr ""
