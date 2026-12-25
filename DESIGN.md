@@ -428,6 +428,11 @@ choices worth remembering:
   URL an episode's path is cleared so it shows its show's artwork. A feed
   refresh re-caches a show's artwork, but an episode's is only cached when
   the episode is added.
+- Cached artwork is a 256-pixel JPEG for lists. Podcasts and downloaded
+  episodes also get a 1024-pixel copy beside it (`-large.jpg`) for the
+  full player and MPRIS, which draw up to 400 pixels at the display's
+  scale; back-catalog rows skip it to keep the cache small. The pass above
+  adds the large copy to artwork cached before it existed.
 - The Refresh button shows a spinner in place of its icon while any
   refresh runs, as Salutations' search button does, from a `Refreshing` update the service sends when the first
   overlapping refresh starts and the last one ends; new windows get it in

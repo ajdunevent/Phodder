@@ -298,6 +298,7 @@ fn mpris_metadata(snap: &Snapshot) -> HashMap<String, Value<'static>> {
         let art = e
             .artwork_local_path
             .as_ref()
+            .map(|p| crate::downloader::large_artwork_path(p).unwrap_or_else(|| p.clone()))
             .and_then(|p| phodder_playback::gstreamer::glib::filename_to_uri(p, None).ok().map(|u| u.to_string()))
             .or_else(|| e.artwork_url.clone());
         if let Some(art) = art {

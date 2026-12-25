@@ -1234,7 +1234,8 @@ pub fn build_window(
                         None if !artwork_changed => {}
                         Some(path) => {
                             swap_thumbnail_image(&mini_thumbnail, path);
-                            swap_thumbnail_image(&sheet_artwork, path);
+                            let large = crate::downloader::large_artwork_path(path);
+                            swap_thumbnail_image(&sheet_artwork, large.as_deref().unwrap_or(path));
                         }
                         None => {
                             mini_thumbnail.set_icon_name(Some("audio-x-generic-symbolic"));

@@ -11,7 +11,7 @@
       background and plays them from a queue ordered by group.
     </p>
     <ul>
-      <li>Groups put daily shows ahead of the rest</li>
+      <li>Groups set the order of the queue</li>
       <li>Download filters and automatic chapter skipping per podcast</li>
       <li>Sync with Nextcloud GPodder Sync</li>
       <li>Pauses for calls and resumes when Bluetooth reconnects</li>
@@ -42,7 +42,26 @@
     <color type="primary" scheme_preference="light">#8ff0a4</color>
     <color type="primary" scheme_preference="dark">#3d3846</color>
   </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The queue, and the player following along with a transcript</caption>
+      <image>https://dev.dunevent.net/aj/Phodder/raw/branch/main/data/screenshots/queue-and-player.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>An episode's chapters, and a podcast's settings with a download filter</caption>
+      <image>https://dev.dunevent.net/aj/Phodder/raw/branch/main/data/screenshots/details-and-settings.png</image>
+    </screenshot>
+  </screenshots>
   <releases>
+    <release version="0.2.9" date="2026-12-13">
+      <description>
+        <ul>
+          <li>Queue rows are tighter: less space between the handle and the thumbnail, and between the thumbnail and the title.</li>
+          <li>The full player's artwork is sharp: podcasts and downloaded episodes keep a larger copy of their artwork for it.</li>
+          <li>Screenshots for the store listing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.8" date="2026-12-10">
       <description>
         <ul>

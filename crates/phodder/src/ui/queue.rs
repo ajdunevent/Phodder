@@ -137,7 +137,6 @@ pub(super) fn build_queue_page_from_data(
             "audio-x-generic-symbolic",
             64,
         );
-        thumbnail.set_margin_start(6);
         thumbnail.set_margin_end(6);
         thumbnail.set_valign(gtk4::Align::Center);
         let grip = gtk4::Box::builder().orientation(gtk4::Orientation::Horizontal).build();
@@ -149,9 +148,13 @@ pub(super) fn build_queue_page_from_data(
         let grip_name = format!("queue-grip-{}", episode.episode_id);
         grip.set_widget_name(&grip_name);
         {
-            // The title keeps its old distance from the image: half a margin
-            // of tint, then half of the row's own.
-            let mut css = format!("#{row_name} > box.header {{ padding-left: 6px; }}");
+            // The prefixes box keeps its margin while the selection check in
+            // it is hidden, so the check carries that space instead.
+            let mut css = format!(
+                "#{row_name} > box.header {{ margin-left: 0; }}
+                 #{row_name} > box.header > .prefixes {{ margin-right: 0; }}
+                 #{row_name} > box.header > .prefixes > checkbutton {{ margin-left: 6px; }}"
+            );
             if let Some((r, g, b)) = episode.group_color.as_deref().and_then(parse_rgb_components) {
                 // Tinted like the group header.
                 css.push_str(&format!("#{grip_name} {{ background-color: rgba({r},{g},{b},0.25); }}"));

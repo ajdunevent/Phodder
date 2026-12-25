@@ -2,10 +2,13 @@
 
 A podcast player for Phosh and other GTK4/libadwaita Linux phones.
 
+![The queue, and the player following along with a transcript](data/screenshots/queue-and-player.png)
+
 Phodder subscribes to podcasts, downloads new episodes in the background and
-plays them from a queue ordered by group, so daily shows come ahead of the
-rest. In the background it runs as a small service without the interface,
-so it stays light on memory.
+plays them from a queue ordered by group. In the background it runs as a
+small service without the interface, so it stays light on memory.
+
+![An episode's chapters, and a podcast's settings with a download filter that blocks weekend editions](data/screenshots/details-and-settings.png)
 
 ## Features
 
@@ -34,13 +37,15 @@ so it stays light on memory.
 
 - **Filter patterns use glob syntax, not plain keyword search.** A plain word with no special characters (e.g. `bonus`) matches as a case-insensitive substring anywhere in the text — `bonus` matches "Bonus Episode," "a bonus segment," etc. Beyond that: `*` matches zero or more characters (`Ju*` matches "June," "July," and bare "Ju" itself); `?` matches exactly one character; `[...]` matches one character from the listed set (`sta[lc]k` matches "stalk" or "stack," not just one of them); `[!...]` is the negated form (`sta[!l]k` matches "stack" but not "stalk"). All matching is case-insensitive throughout.
 - **Filters are evaluated top to bottom, and the first matching rule wins** — not "block always wins" regardless of position. Once a rule matches, evaluation stops there; nothing below it is checked for that episode. If no rule matches at all, the result is "allowed" by default. This means the order of your rules is meaningful, not just cosmetic: `BLOCK "stalk"` → `ALLOW "Armchair Anonymous"` → `BLOCK "*"` behaves differently than the same three rules in a different order — swap the first two and a stalking-themed "Armchair Anonymous" episode would hit the Allow rule before the Block rule ever gets a chance to check it.
-- **"Allow" filters carve out exceptions to "Block" rules. Without at least one overlapping "Block" rule below them, "Allow" filters have no effect. To create a strict "allowlist", a lower and widely-scoped "Block" rule such as "*" would be required.**
+- **"Allow" filters carve out exceptions to "Block" rules.** Without at least one overlapping "Block" rule below them, "Allow" filters have no effect. To create a strict "allowlist", a lower and widely-scoped "Block" rule such as "*" would be required.
 
 ## Development
 
-Developed on a FuriLabs FLX1S running FuriOS. `DESIGN.md` describes how
-Phodder works and why. Issues and feature requests go to
-https://dev.dunevent.net/aj/Phodder/issues.
+Report bugs and request features in
+[Issues](https://dev.dunevent.net/aj/Phodder/issues).
+
+If you would like to support the work,
+[donations](https://dunevent.net/donate) are appreciated.
 
 Phodder has relied extensively on AI-assisted development, primarily
 Anthropic's Claude (various models), under human direction and manual
@@ -48,4 +53,5 @@ testing.
 
 ## License
 
-Phodder is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [COPYING](COPYING).
+Phodder is free software under the GNU General Public License, version 3
+or later. See [COPYING](COPYING).

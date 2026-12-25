@@ -146,27 +146,60 @@ fn url_cache_key(url: &str) -> String {
     format!("{:x}", hasher.finish())
 }
 
-/// Images are downscaled to fit this square before caching: nothing displays
-/// them larger, and some feeds ship 1920x1080 artwork.
+/// Images are downscaled to fit this square before caching; some feeds ship
+/// 1920x1080 artwork. Lists draw them at 96 pixels or less.
 const MAX_CACHED_IMAGE_DIMENSION: i32 = 256;
+
+/// The full player draws artwork up to 400 pixels at the display's scale,
+/// so podcasts and downloaded episodes also keep a copy this large.
+const MAX_LARGE_IMAGE_DIMENSION: i32 = 1024;
+
+/// Whether a cached image also gets its large copy. Back-catalog rows only
+/// show thumbnails, so they skip it to keep the cache small.
+#[derive(Clone, Copy, PartialEq)]
+enum Size {
+    Thumbnail,
+    WithLarge,
+}
+
+/// The large copy cached beside a thumbnail, if there is one. Callers fall
+/// back to the thumbnail.
+pub(crate) fn large_artwork_path(thumbnail: &str) -> Option<String> {
+    let large = format!("{}-large.jpg", thumbnail.strip_suffix(".jpg")?);
+    std::path::Path::new(&large).exists().then_some(large)
+}
 
 /// Fetches an image into the shared cache, keyed by its URL, checking disk
 /// first. Every artwork path goes through this, so a URL is downloaded
-/// once; a show's new cover art has a new URL and is fetched.
-async fn get_or_download_image(client: &reqwest::Client, url: &str) -> anyhow::Result<String> {
-    let path = download_dir().join(format!("artwork-{}.jpg", url_cache_key(url)));
+/// once; a show's new cover art has a new URL and is fetched. Returns the
+/// thumbnail's path.
+async fn get_or_download_image(client: &reqwest::Client, url: &str, size: Size) -> anyhow::Result<String> {
+    let key = url_cache_key(url);
+    let path = download_dir().join(format!("artwork-{key}.jpg"));
+    let large = (size == Size::WithLarge).then(|| download_dir().join(format!("artwork-{key}-large.jpg")));
+    let have_large = match &large {
+        Some(large) => tokio::fs::try_exists(large).await.unwrap_or(false),
+        None => true,
+    };
     if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+        if !have_large {
+            // Thumbnails cached before the large copies existed get theirs
+            // here; the thumbnail is still usable if this fails.
+            if let Err(e) = download_image_sizes(client, url, None, large.as_deref()).await {
+                tracing::warn!("failed to cache large artwork from {url}: {e}");
+            }
+        }
         return Ok(path.to_string_lossy().to_string());
     }
-    // A podcast added from Add Podcast already has its artwork there.
-    let discovered = discover_artwork_dir().join(format!("artwork-{}.jpg", url_cache_key(url)));
-    if tokio::fs::try_exists(&discovered).await.unwrap_or(false) {
+    // A podcast added from Add Podcast already has its thumbnail there.
+    let discovered = discover_artwork_dir().join(format!("artwork-{key}.jpg"));
+    if have_large && tokio::fs::try_exists(&discovered).await.unwrap_or(false) {
         tokio::fs::create_dir_all(download_dir()).await?;
         if tokio::fs::copy(&discovered, &path).await.is_ok() {
             return Ok(path.to_string_lossy().to_string());
         }
     }
-    download_image_to(client, url, &path).await?;
+    download_image_sizes(client, url, Some(&path), large.as_deref()).await?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -238,21 +271,44 @@ pub(crate) async fn prune_discover_artwork() {
 }
 
 async fn download_image_to(client: &reqwest::Client, url: &str, path: &std::path::Path) -> anyhow::Result<()> {
+    download_image_sizes(client, url, Some(path), None).await
+}
+
+/// Downloads an image once and writes a thumbnail to `thumbnail` and a large
+/// copy to `large`, whichever are given.
+async fn download_image_sizes(
+    client: &reqwest::Client,
+    url: &str,
+    thumbnail: Option<&std::path::Path>,
+    large: Option<&std::path::Path>,
+) -> anyhow::Result<()> {
     let response = client.get(url).send().await?;
     if !response.status().is_success() {
         anyhow::bail!("HTTP {} downloading image from {url}", response.status());
     }
     let bytes = response.bytes().await?.to_vec();
 
-    // spawn_blocking: decoding and re-encoding is CPU work.
-    let resized_bytes = tokio::task::spawn_blocking(move || resize_image_to_fit(&bytes, MAX_CACHED_IMAGE_DIMENSION))
-        .await
-        .map_err(|e| anyhow::anyhow!("image resize task panicked: {e}"))??;
-
-    if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent).await?;
+    let mut outputs = Vec::new();
+    if let Some(path) = thumbnail {
+        outputs.push((path.to_path_buf(), MAX_CACHED_IMAGE_DIMENSION));
     }
-    tokio::fs::write(path, &resized_bytes).await?;
+    if let Some(path) = large {
+        outputs.push((path.to_path_buf(), MAX_LARGE_IMAGE_DIMENSION));
+    }
+    // spawn_blocking: decoding and re-encoding is CPU work.
+    let dimensions: Vec<i32> = outputs.iter().map(|(_, d)| *d).collect();
+    let encoded = tokio::task::spawn_blocking(move || {
+        dimensions.into_iter().map(|d| resize_image_to_fit(&bytes, d)).collect::<anyhow::Result<Vec<_>>>()
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!("image resize task panicked: {e}"))??;
+
+    for ((path, _), bytes) in outputs.iter().zip(encoded) {
+        if let Some(parent) = path.parent() {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+        tokio::fs::write(path, &bytes).await?;
+    }
     Ok(())
 }
 
@@ -479,30 +535,43 @@ async fn refresh_all_subscriptions(
 }
 
 /// Fetches artwork again where the cached file is gone, such as paths from
-/// before Phodder ran as a Flatpak. Refreshing a feed re-caches a show's
-/// artwork, but an episode's is only cached when the episode is added.
+/// before Phodder ran as a Flatpak, and adds the large copy podcasts and
+/// downloaded episodes cached before it existed. Refreshing a feed re-caches
+/// a show's artwork, but an episode's is only cached when the episode is
+/// added.
 async fn recache_missing_artwork(db: &Arc<Mutex<rusqlite::Connection>>) -> anyhow::Result<()> {
-    let rows: Vec<(&'static str, i64, Option<String>, String)> = {
+    let rows: Vec<(&'static str, i64, Option<String>, String, bool)> = {
         let conn = db.lock().await;
         let mut rows = Vec::new();
-        for table in ["subscriptions", "episodes"] {
-            let mut stmt = conn.prepare(&format!("SELECT id, artwork_url, artwork_local_path FROM {table} WHERE artwork_local_path IS NOT NULL"))?;
-            let found = stmt.query_map([], |row| Ok((table, row.get(0)?, row.get(1)?, row.get(2)?)))?;
+        for (table, wants_large) in [
+            ("subscriptions", "1"),
+            ("episodes", "download_status IN ('downloaded', 'downloading', 'queued')"),
+        ] {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT id, artwork_url, artwork_local_path, {wants_large} FROM {table} WHERE artwork_local_path IS NOT NULL"
+            ))?;
+            let found = stmt.query_map([], |row| Ok((table, row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?;
             rows.extend(found.collect::<rusqlite::Result<Vec<_>>>()?);
         }
         rows
     };
-    let missing: Vec<_> = rows.into_iter().filter(|(_, _, _, path)| !std::path::Path::new(path).exists()).collect();
-    if missing.is_empty() {
+    let stale: Vec<_> = rows
+        .into_iter()
+        .filter(|(_, _, url, path, wants_large)| {
+            !std::path::Path::new(path).exists() || (*wants_large && url.is_some() && large_artwork_path(path).is_none())
+        })
+        .collect();
+    if stale.is_empty() {
         return Ok(());
     }
-    tracing::info!("re-caching {} missing artwork file(s)", missing.len());
+    tracing::info!("re-caching {} artwork file(s)", stale.len());
     let client = http_client();
-    for (table, id, url, old_path) in missing {
+    for (table, id, url, old_path, wants_large) in stale {
+        let size = if wants_large { Size::WithLarge } else { Size::Thumbnail };
         // Without a URL there's nothing to fetch; an episode then shows its
         // show's artwork.
         let new_path = match &url {
-            Some(url) => match get_or_download_image(&client, url).await {
+            Some(url) => match get_or_download_image(&client, url, size).await {
                 Ok(path) => Some(path),
                 Err(e) => {
                     tracing::warn!("couldn't re-cache artwork for {table} {id} from {url}: {e}");
@@ -511,8 +580,10 @@ async fn recache_missing_artwork(db: &Arc<Mutex<rusqlite::Connection>>) -> anyho
             },
             None => None,
         };
-        tracing::info!("{table} {id}: artwork {old_path} -> {}", new_path.as_deref().unwrap_or("(none)"));
-        db.lock().await.execute(&format!("UPDATE {table} SET artwork_local_path = ?1 WHERE id = ?2"), rusqlite::params![new_path, id])?;
+        if new_path.as_deref() != Some(old_path.as_str()) {
+            tracing::info!("{table} {id}: artwork {old_path} -> {}", new_path.as_deref().unwrap_or("(none)"));
+            db.lock().await.execute(&format!("UPDATE {table} SET artwork_local_path = ?1 WHERE id = ?2"), rusqlite::params![new_path, id])?;
+        }
     }
     Ok(())
 }
@@ -599,7 +670,7 @@ async fn fetch_feed_preview_into(url: &str, directory: bool) -> anyhow::Result<F
         let fetched = if directory {
             fetch_discover_artwork(artwork_url.clone()).await.ok_or_else(|| anyhow::anyhow!("download failed"))
         } else {
-            get_or_download_image(&client, artwork_url).await
+            get_or_download_image(&client, artwork_url, Size::WithLarge).await
         };
         match fetched {
             Ok(path) => Some(path),
@@ -658,7 +729,7 @@ pub(crate) async fn queue_back_catalog_episode(
         None => {
             let artwork_local_path = if let Some(artwork_url) = &episode.artwork_url {
                 let client = http_client();
-                match get_or_download_image(&client, artwork_url).await {
+                match get_or_download_image(&client, artwork_url, Size::WithLarge).await {
                     Ok(path) => Some(path),
                     Err(e) => {
                         tracing::warn!("failed to download artwork for queued back-catalog episode {}: {e}", episode.guid);
@@ -691,7 +762,7 @@ pub(crate) async fn queue_back_catalog_episode(
 /// them in clumps. No database writes.
 pub(crate) async fn fetch_episode_artwork(guid: String, artwork_url: String) -> Option<String> {
     let client = http_client();
-    match get_or_download_image(&client, &artwork_url).await {
+    match get_or_download_image(&client, &artwork_url, Size::Thumbnail).await {
         Ok(path) => Some(path),
         Err(e) => {
             tracing::warn!("failed to download episode artwork for {guid}: {e}");
@@ -842,7 +913,7 @@ pub(crate) async fn refresh_subscription(
     // get_or_download_image skips cached URLs and refetches when the URL
     // changes. Called without the database lock held: it's a network call.
     let artwork_local_path = match &parsed.artwork_url {
-        Some(url) => match get_or_download_image(&client, url).await {
+        Some(url) => match get_or_download_image(&client, url, Size::WithLarge).await {
             Ok(path) => Some(path),
             Err(e) => {
                 tracing::warn!("failed to download artwork for subscription {}: {e}", sub.id);
@@ -1466,7 +1537,7 @@ async fn download_episode(
     let episode_artwork_local_path = match artwork_url {
         Some(url) => {
             let client = http_client();
-            match get_or_download_image(&client, url).await {
+            match get_or_download_image(&client, url, Size::WithLarge).await {
                 Ok(path) => Some(path),
                 Err(e) => {
                     tracing::warn!("failed to download artwork for episode {episode_id}: {e}");
