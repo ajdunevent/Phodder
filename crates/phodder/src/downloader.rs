@@ -93,6 +93,29 @@ fn episode_qualifies_for_auto_download(
 static ACTIVE_DOWNLOADS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<i64, tokio::task::AbortHandle>>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
+/// Downloads in progress or waiting for a slot, whichever path started
+/// them; manual downloads aren't in ACTIVE_DOWNLOADS.
+static DOWNLOADS_RUNNING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+struct DownloadRunning;
+
+impl DownloadRunning {
+    fn start() -> Self {
+        DOWNLOADS_RUNNING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Self
+    }
+}
+
+impl Drop for DownloadRunning {
+    fn drop(&mut self) {
+        DOWNLOADS_RUNNING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn downloads_running() -> bool {
+    DOWNLOADS_RUNNING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
+
 pub(crate) fn active_download_count() -> usize {
     ACTIVE_DOWNLOADS.lock().expect("ACTIVE_DOWNLOADS mutex shouldn't be poisoned").len()
 }
@@ -468,6 +491,10 @@ async fn refresh_and_download(
 /// Counts running refreshes, so the Refresh button spins while any runs,
 /// including an hourly one overlapping a manual one.
 static REFRESHES_RUNNING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub(crate) fn refresh_running() -> bool {
+    REFRESHES_RUNNING.load(std::sync::atomic::Ordering::SeqCst) > 0
+}
 
 pub(crate) struct RefreshActivity {
     ui_tx: async_channel::Sender<crate::ui::UiUpdate>,
@@ -1274,6 +1301,7 @@ async fn download_episode_with_retry(
     ui_tx: async_channel::Sender<crate::ui::UiUpdate>,
     episode_id: i64,
 ) {
+    let _running = DownloadRunning::start();
     let max_retries = {
         let conn = db.lock().await;
         phodder_core::settings::get_setting_i64(&conn, "download_max_retries")

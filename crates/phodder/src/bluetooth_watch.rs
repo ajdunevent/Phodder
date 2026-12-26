@@ -38,8 +38,15 @@ struct State {
     paused_for: Option<String>,
 }
 
+static STATE: std::sync::OnceLock<Arc<Mutex<State>>> = std::sync::OnceLock::new();
+
+/// Whether playback paused for a lost device and resumes when it returns.
+pub(crate) fn waiting_to_resume() -> bool {
+    STATE.get().is_some_and(|state| state.lock().unwrap().paused_for.is_some())
+}
+
 pub fn spawn_bluetooth_watcher(core: Arc<PlayerCore>) -> tokio::task::JoinHandle<()> {
-    let state = Arc::new(Mutex::new(State::default()));
+    let state = STATE.get_or_init(|| Arc::new(Mutex::new(State::default()))).clone();
     tokio::spawn(watch_output(core.clone(), state.clone()));
     tokio::spawn(async move {
         if let Err(e) = watch_bluez(core, state).await {

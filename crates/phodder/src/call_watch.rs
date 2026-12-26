@@ -38,6 +38,13 @@ pub fn spawn_call_watcher(core: Arc<PlayerCore>) -> tokio::task::JoinHandle<()> 
 
 /// Shared by every modem's watcher, so a call ending on one modem doesn't
 /// resume over a call on another.
+static PAUSED_BY_CALL: std::sync::LazyLock<Arc<AtomicBool>> = std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
+
+/// Whether a call paused playback that its end will resume.
+pub(crate) fn waiting_to_resume() -> bool {
+    PAUSED_BY_CALL.load(Ordering::SeqCst)
+}
+
 #[derive(Clone)]
 struct Calls {
     connection: zbus::Connection,
@@ -53,7 +60,7 @@ async fn watch_calls(core: Arc<PlayerCore>) -> anyhow::Result<()> {
     let calls = Calls {
         connection: connection.clone(),
         core,
-        paused_by_call: Arc::new(AtomicBool::new(false)),
+        paused_by_call: PAUSED_BY_CALL.clone(),
         modems: Arc::new(Mutex::new(HashSet::new())),
     };
     let object_manager = zbus::fdo::ObjectManagerProxy::new(&connection, MODEM_MANAGER_SERVICE, MODEM_MANAGER_PATH).await?;

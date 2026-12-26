@@ -7,6 +7,7 @@
 //! database directly.
 
 pub mod commands;
+pub(crate) mod handover;
 
 use crate::coordinator::Coordinator;
 use crate::mpris::{MprisPlayer, MprisRoot, MPRIS_OBJECT_PATH};
@@ -56,7 +57,12 @@ pub fn run() -> anyhow::Result<()> {
 
     let (command_tx, command_rx) = tokio::sync::mpsc::unbounded_channel::<Incoming>();
     let (main_tx, main_rx) = async_channel::unbounded::<MainEvent>();
-    let tokio_handle = spawn_runtime(command_rx, main_tx);
+    // Started by an older service that is handing over to this one.
+    let replace = std::env::args().skip(1).any(|a| a == "--replace");
+    let handover = Arc::new(handover::Handover::default());
+    let tokio_handle = spawn_runtime(command_rx, main_tx, replace, handover.clone());
+    handover.set_runtime(tokio_handle.clone());
+    let _update_monitor = handover::watch_for_update(handover);
 
     // Only used where the notification server can't open the UI itself.
     let show_podcast = gtk4::gio::SimpleAction::new("show-podcast", Some(gtk4::glib::VariantTy::INT64));
@@ -130,14 +136,19 @@ fn notify_new_episodes(app: &gtk4::gio::Application, subscription_id: i64, podca
 
 /// Two workers: the backend mostly waits on the network and the disk, and
 /// each extra thread can grow its own allocator arena.
-fn spawn_runtime(command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>, main_tx: async_channel::Sender<MainEvent>) -> tokio::runtime::Handle {
+fn spawn_runtime(
+    command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>,
+    main_tx: async_channel::Sender<MainEvent>,
+    replace: bool,
+    handover: Arc<handover::Handover>,
+) -> tokio::runtime::Handle {
     let runtime = crate::build_runtime();
     let handle = runtime.handle().clone();
     std::thread::Builder::new()
         .name("service".into())
         .spawn(move || {
             runtime.block_on(async move {
-                if let Err(e) = backend(command_rx, main_tx.clone()).await {
+                if let Err(e) = backend(command_rx, main_tx.clone(), replace, handover).await {
                     tracing::error!("phodder service failed: {e:#}");
                     let _ = main_tx.send(MainEvent::Quit).await;
                 }
@@ -152,7 +163,12 @@ struct Incoming {
     reply: Option<commands::Reply>,
 }
 
-async fn backend(mut command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>, main_tx: async_channel::Sender<MainEvent>) -> anyhow::Result<()> {
+async fn backend(
+    mut command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>,
+    main_tx: async_channel::Sender<MainEvent>,
+    replace: bool,
+    handover: Arc<handover::Handover>,
+) -> anyhow::Result<()> {
     let connection = zbus::Connection::session().await?;
     // Registered before the name is claimed: a window waiting for the name
     // calls the moment it appears, and zbus drops calls that arrive before an
@@ -160,17 +176,31 @@ async fn backend(mut command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>,
     let hub = Arc::new(Hub::default());
     let (iface_tx, mut iface_rx) = tokio::sync::mpsc::unbounded_channel::<Incoming>();
     connection.object_server().at(OBJECT_PATH, ServiceInterface { commands: iface_tx.clone(), hub: hub.clone(), main_tx: main_tx.clone() }).await?;
-    connection.object_server().at(OBJECT_PATH, CallsInterface { commands: iface_tx, hub: hub.clone() }).await?;
+    connection.object_server().at(OBJECT_PATH, CallsInterface { commands: iface_tx, hub: hub.clone(), handover: handover.clone() }).await?;
     // Claimed before the player or downloads start, so a second service exits
-    // without touching them.
-    let claimed = connection.request_name_with_flags(BUS_NAME, zbus::fdo::RequestNameFlags::DoNotQueue.into()).await;
-    // zbus reports an owned name as an error rather than as a reply.
-    if matches!(claimed, Err(zbus::Error::NameTaken)) || matches!(claimed, Ok(ref reply) if *reply != zbus::fdo::RequestNameReply::PrimaryOwner) {
+    // without touching them. A replacement queues instead, and the running
+    // service hands the name over.
+    let flags = if replace { Default::default() } else { zbus::fdo::RequestNameFlags::DoNotQueue.into() };
+    let claimed = connection.request_name_with_flags(BUS_NAME, flags).await;
+    let owner = match claimed {
+        Ok(zbus::fdo::RequestNameReply::PrimaryOwner) => true,
+        Ok(zbus::fdo::RequestNameReply::InQueue) => handover::take_over(&connection).await.unwrap_or_else(|e| {
+            tracing::warn!("couldn't take over from the running service: {e:#}");
+            false
+        }),
+        // zbus reports an owned name as an error rather than as a reply.
+        Ok(_) | Err(zbus::Error::NameTaken) => false,
+        Err(e) => return Err(e.into()),
+    };
+    if !owner {
         tracing::info!("the Phodder service is already running");
+        let _ = connection.release_name(BUS_NAME).await;
         let _ = main_tx.send(MainEvent::Quit).await;
         return Ok(());
     }
-    claimed?;
+    if replace {
+        tracing::info!("took over from the previous service");
+    }
 
     let db_path = crate::db_path();
     let db = Arc::new(Mutex::new(phodder_core::open_connection(&db_path)?));
@@ -228,6 +258,7 @@ async fn backend(mut command_rx: tokio::sync::mpsc::UnboundedReceiver<Incoming>,
     tokio::spawn(forward_updates(ui_rx, hub.clone(), core.clone(), main_tx.clone(), status));
     tokio::spawn(watch_clients(connection.clone(), hub.clone(), main_tx.clone()));
     tokio::spawn(forget_silent_windows(hub.clone(), main_tx.clone()));
+    handover.ready(core.clone(), hub.clone(), main_tx.clone());
 
     tracing::info!("phodder service ready");
 
@@ -511,6 +542,7 @@ impl ServiceInterface {
 struct CallsInterface {
     commands: tokio::sync::mpsc::UnboundedSender<Incoming>,
     hub: Arc<Hub>,
+    handover: Arc<handover::Handover>,
 }
 
 #[zbus::interface(name = "net.dunevent.Phodder.ServiceCalls1")]
@@ -520,6 +552,22 @@ impl CallsInterface {
     async fn next_updates(&self, #[zbus(header)] header: zbus::message::Header<'_>) -> Vec<String> {
         let Some(sender) = header.sender() else { return Vec::new() };
         self.hub.next_updates(&sender.to_owned().into()).await
+    }
+
+    /// Services from before 0.2.10 don't have this; a window treats them as
+    /// older than itself.
+    async fn version(&self) -> String {
+        env!("CARGO_PKG_VERSION").to_string()
+    }
+
+    /// Sent by a newer window.
+    async fn replace_when_idle(&self) {
+        self.handover.request("a newer window asked");
+    }
+
+    /// Sent by the successor this service started.
+    async fn hand_over(&self) -> bool {
+        self.handover.hand_over().await
     }
 
     /// Runs a command and returns its `Result<(), String>` as JSON.

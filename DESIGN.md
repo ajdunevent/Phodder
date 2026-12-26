@@ -90,6 +90,38 @@ under Phodder in the desktop's background apps list): "Playing: title" or
 "Paused: title", plus "Checking for new episodes" or "Downloading n
 episodes", or "Idle"; at most 96 characters, sent only when it changes.
 
+**Updates**: a Flatpak update leaves the old service running, so it
+replaces itself (`service/handover.rs`). Flatpak creates `/app/.updated`
+in the running version's `/app` once a newer version is installed; the
+service watches it with a GFileMonitor (started before the existence
+check, so an update in between isn't caught late) and acts 5 s after it
+appears, since Flatpak is still finishing. The portal's update monitor
+isn't used: it checks the network every 30 minutes, reacts late and skips
+metered connections. A window newer than the service asks it to replace
+itself (`ReplaceWhenIdle`); `Version` compares numerically and the window
+never touches a service of its own version or newer, so a window left
+over from before an update can't stop the new service. Services from
+before 0.2.10 have no `Version` and can't hand over: the window stops
+one with Quit once its updates show it idle (not playing, not refreshing,
+no download progress for 45 s), and D-Bus activation starts the installed
+version.
+- The replacement waits for two idle checks 30 s apart (playback stops
+  briefly between episodes). Busy means playing, loading or previewing;
+  a sleep timer; playback paused to resume after a call or a Bluetooth
+  reconnect; a download, refresh, gPodder sync or backup restore; or
+  errors held for the next window. Those last few live only in memory.
+- The successor starts through the portal's `Spawn` with the
+  latest-version flag (`spawn_self` outside Flatpak) as `--service
+  --replace`, queues for the bus name and calls `HandOver`. The old
+  service refuses a handover it didn't ask for; otherwise it quits as for
+  Quit, and the bus passes the name to the queued successor, so it is
+  never unowned and an open window's next call reaches the new service.
+  MPRIS goes away for a moment. If no successor takes over within 30 s
+  the old service carries on, trying again every 10 minutes while
+  `/app/.updated` exists, since the file sends no new event.
+- Quit and Run in Background behave as before: a service that stops
+  takes any pending replacement with it.
+
 **Memory tuning**: `M_ARENA_MAX` is 2 (set before any thread starts) and
 each process's Tokio runtime has two workers, since glibc otherwise
 grows an allocator arena per allocating thread. The service calls

@@ -117,6 +117,7 @@ pub fn handle(
         C::Quit => {}
         C::RestoreBackup(path) => {
             tokio::spawn(async move {
+                let _work = super::handover::Work::start();
                 let result = restore_backup(&core, std::path::Path::new(&path)).await;
                 let _ = tokio::fs::remove_file(&path).await;
                 match result {

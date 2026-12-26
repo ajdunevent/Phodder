@@ -60,6 +60,7 @@ fn service_name(kind: &str) -> &'static str {
 /// the first error is returned so Sync Now can report it. A no-op without an
 /// enabled account. Reports the outcome as a `SyncStatus` update.
 pub async fn sync_all(db_path: &std::path::Path, ui_tx: &async_channel::Sender<crate::ui::UiUpdate>) -> anyhow::Result<()> {
+    let _work = crate::service::handover::Work::start();
     let account_kind = phodder_core::open_connection(db_path)
         .ok()
         .and_then(|conn| phodder_core::sync_accounts::get_enabled_sync_account(&conn).ok().flatten())
@@ -99,6 +100,7 @@ pub async fn sync_all(db_path: &std::path::Path, ui_tx: &async_channel::Sender<c
 /// enabled account. Returns the feeds that couldn't be added or removed, with
 /// why.
 pub async fn sync_subscriptions(db_path: &std::path::Path, ui_tx: &async_channel::Sender<crate::ui::UiUpdate>) -> anyhow::Result<Vec<(String, String)>> {
+    let _work = crate::service::handover::Work::start();
     let db_account = {
         let conn = phodder_core::open_connection(db_path)?;
         phodder_core::sync_accounts::get_enabled_sync_account(&conn)?
@@ -243,6 +245,7 @@ pub async fn sync_subscriptions(db_path: &std::path::Path, ui_tx: &async_channel
 /// The later timestamp wins: a remote action older than the episode's
 /// `position_updated_at` is skipped. A no-op without an enabled account.
 pub async fn sync_episode_actions(db_path: &std::path::Path, ui_tx: &async_channel::Sender<crate::ui::UiUpdate>) -> anyhow::Result<()> {
+    let _work = crate::service::handover::Work::start();
     let db_account = {
         let conn = phodder_core::open_connection(db_path)?;
         phodder_core::sync_accounts::get_enabled_sync_account(&conn)?

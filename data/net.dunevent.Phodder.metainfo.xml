@@ -53,6 +53,13 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.10" date="2026-12-26">
+      <description>
+        <ul>
+          <li>After an update, the background service restarts as the new version once nothing is playing or downloading, without opening a window.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.9" date="2026-12-13">
       <description>
         <ul>
