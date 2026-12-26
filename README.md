@@ -54,4 +54,4 @@ testing.
 ## License
 
 Phodder is free software under the GNU General Public License, version 3
-or later. See [COPYING](COPYING).
+or later. See [LICENSE](LICENSE).

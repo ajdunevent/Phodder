@@ -9,7 +9,7 @@ bin_dir=$1
 app_id=net.dunevent.Phodder
 
 install -Dm755 "$bin_dir/phodder" /app/bin/phodder
-install -Dm644 COPYING "/app/share/licenses/$app_id/COPYING"
+install -Dm644 LICENSE "/app/share/licenses/$app_id/LICENSE"
 
 # msgfmt merges translations from po/ into the desktop entry and metainfo;
 # with none listed in po/LINGUAS it copies them unchanged.

@@ -1,6 +1,6 @@
 # Phodder design
 
-**App ID:** `net.dunevent.Phodder` &nbsp;|&nbsp; **License:** GPL-3.0-or-later (`COPYING`) &nbsp;|&nbsp; **Target:** GNOME Shell + Phosh (primary device: FuriLabs FLX1S+)
+**App ID:** `net.dunevent.Phodder` &nbsp;|&nbsp; **License:** GPL-3.0-or-later (`LICENSE`) &nbsp;|&nbsp; **Target:** GNOME Shell + Phosh (primary device: FuriLabs FLX1S+)
 
 How Phodder works and why, including the decisions that the code alone
 doesn't explain. Where something isn't built, the section says so.
